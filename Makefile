@@ -3,6 +3,7 @@ BUILD:=.
 PREFIX ?= /usr
 
 fltcc: src/compiler.cpp src/lexer.cpp src/parser.cpp src/config.cpp src/essentials.cpp src/memory.cpp libluacpp/src/lua.cpp libluacpp/src/lualib.hpp
+	git submodule update --init
 	$(MAKE) -C libluacpp
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) src/compiler.cpp -c -o src/fltcc.o
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) src/fltcc.o -L./libluacpp -lluacpp -o fltcc
