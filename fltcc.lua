@@ -1,6 +1,4 @@
-print("Currently running FLTCC v" .. fltcc_VERSION)
-
-local fileName = "compiler.c"
+local fileName = "main.flt"
 local execName = "main"
 
 local fltcc = {
@@ -8,10 +6,12 @@ local fltcc = {
 		fileName,
 		"-o",
 		execName,
-		-- "-c",
+		"-c",
 	},
 	conf = {
-		min_ver = "ALPHA",
+		min_ver = "0.0.0",
+		message = "Currently running FLTCC v" .. FLTCC_VERSION,
+		quiet = false,
 	},
 }
 

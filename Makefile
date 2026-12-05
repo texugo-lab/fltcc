@@ -1,17 +1,22 @@
-CXX=clang++
-CXXFLAGS:=-Wall -Wextra -g -llua5.4 -DVERSION=\"ALPHA\"
-BUILD:=./build
+CXXFLAGS:=-Wall -Wextra -g -DVERSION='"0.0.0"'
+BUILD:=.
+PREFIX ?= /usr
 
-OBJECTS := src/compiler.cpp
+fltcc: src/compiler.cpp src/lexer.cpp src/parser.cpp src/config.cpp src/essentials.cpp src/memory.cpp libluacpp/src/lua.cpp libluacpp/src/lualib.hpp
+	$(MAKE) -C libluacpp
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) src/compiler.cpp -c -o src/fltcc.o
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) src/fltcc.o -L./libluacpp -lluacpp -o fltcc
 
-all:
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(OBJECTS) -o $(BUILD)/fltc
+clean: $(BUILD)/fltcc
+	rm -f $(BUILD)/fltcc
 
-clean:
-	rm -f fltc
+install: $(BUILD)/fltcc
+	cp $(BUILD)/fltcc $(PREFIX)/bin/fltcc
 
-install:
-	cp ./fltc /usr/bin/fltc
+uninstall: $(PREFIX)/bin/fltcc
+	rm $^
 
-uninstall:
-	rm /usr/bin/fltc
+lib: src/libluacpp.a src/lua.hpp
+	cp src/libluacpp.a     $(PREFIX)/lib/libluacpp.a
+	cp src/libs/lualib.hpp $(PREFIX)/include/c++/15/lua
+	cp lua/*.h             $(PREFIX)/include/
