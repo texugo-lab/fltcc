@@ -24,7 +24,7 @@ struct NodeBinExpr {
 };
 
 struct NodeTerm {
-	std::variant<NodeBinExpr*, NodeTermN*> var;
+	std::variant<NodeTermN*> var;
 };
 
 struct NodeExpr {
@@ -40,7 +40,7 @@ struct NodeStmtLet {
 };
 
 struct NodeStmt {
-	std::variant<NodeStmtExit*, NodeStmtLet*> var;
+	std::variant<NodeStmtExit*> var;
 };
 
 struct NodeProg {
@@ -69,7 +69,7 @@ class Parser {
 		if (!term_lhs.has_value()) return {};
 		NodeExpr* expr_lhs = m_allocator.emplace<NodeExpr>(term_lhs.value());
 
-		loop {
+		while (true) {
 			std::optional<Token> token = peek();
 			auto [l_prec, r_prec] = bp(token.value().value);
 			if (token.has_value()) {
@@ -95,6 +95,7 @@ class Parser {
 
 		return expr_lhs;
 	}
+
 	std::optional<NodeStmt*> parse_stmt() {
 		if (peek().type == TokenType::KEYWORD && peek().value == "exit") {
 			consume();
@@ -111,6 +112,7 @@ class Parser {
 		}
 		return {};
 	}
+
 	std::optional<NodeProg> parse() {
 		NodeProg prog;
 		while (peek().type != TokenType::_EOF) {
