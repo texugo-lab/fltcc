@@ -2,4 +2,4 @@ build/
 .clang-format
 main.*
 main
-**/fltcc*
+**/*fltcc*
