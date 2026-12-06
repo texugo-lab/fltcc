@@ -255,13 +255,13 @@ std::vector<std::string> parseLua() {
 	}
 
 	lua::getfield("args");
-	if (lua::type() != lua::types::table) {
+	if (lua::type() != "table") {
 		std::cout << message("'args' is not a table\n");
 		lua::end(1);
 	}
 	lua::inte len = lua::getlen();
 	for (int i = 0; i < len; i++) {
-		lua::all arg = lua::raw_geti(i + 1).value();
+		lua::all arg = lua::r_geti(i + 1).value();
 		if (!std::holds_alternative<lua::str>(arg)) {
 			std::cerr << lua::message("Argument " + std::to_string(i + 1) + " is not a string\n");
 			lua::end(1);
