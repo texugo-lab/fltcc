@@ -2,8 +2,11 @@
 #define FLTCC_GENERATOR
 
 #include <sstream>
+#include <string>
+#include <unordered_map>
 #include <variant>
 
+#include "essentials.cpp"
 #include "parser.cpp"
 
 class Generator {
@@ -14,8 +17,18 @@ class Generator {
 		struct TermVisitor {
 			Generator* gen;
 			void	   operator()(const NodeTermN* term_n) const {
-				gen->command("mov rax, " + term_n->token.value);
-				gen->command("push rax");
+				if (term_n->token.type != TokenType::IDENT) {
+					gen->command("mov rax, " + term_n->token.value);
+					gen->push("rax");
+				} else {
+					if (!gen->vars.count(term_n->token.value)) {
+						std::cerr << message("Identifier not declared: " + term_n->token.value + "\n", 31);
+						exit(1);
+					}
+					auto		variable = gen->vars.at(term_n->token.value);
+					std::string offset = "QWORD [rsp + " + std::to_string((gen->stackp - variable.first - 1) * 8) + "]\n";
+					gen->push(offset);
+				}
 			}
 		};
 
@@ -54,15 +67,34 @@ class Generator {
 				gen->pop("rdi");
 				gen->command("syscall");
 			}
+			void operator()(const NodeStmtLet* stmt) const {
+				if (gen->vars.count(stmt->ident)) {
+					std::cout << "Identifier already used: " + stmt->ident + "\n";
+					exit(1);
+				}
+
+				gen->vars.insert({stmt->ident, {gen->stackp, stmt->type}});
+				if (stmt->type > 1 && stmt->type < 10) {
+					gen->gen_expr(stmt->expr);
+				} else if (stmt->type == Lexer::type::STR) {
+					gen->data << "S" << gen->stringcount << ": db \"" << std::get<NodeTermN*>(std::get<NodeTerm*>(stmt->expr->var)->var)->token.value << "\"\n";
+					gen->data << "L" << gen->stringcount << ": equ $-S" << gen->stringcount << "\n";
+					gen->command("mov rax, S" + std::to_string(gen->stringcount));
+					gen->push("rax");
+					gen->stringcount++;
+				}
+			}
 		};
 
 		StmtVisitor visitor({.gen = this});
 		std::visit(visitor, stmt->var);
 	}
 	[[nodiscard]] std::string gen_prog() {
-		output << "section .text\n"
-			   << "global _start\n"
-			   << "_start:\n";
+		data << "section .data\n";
+
+		text << "section .text\n"
+			 << "global _start\n"
+			 << "_start:\n";
 		command("call main");
 
 		command("");
@@ -72,21 +104,26 @@ class Generator {
 		command("mov rdi, 0");
 		command("syscall");
 
-		output << "main:\n";
+		text << "main:\n";
 		for (const NodeStmt* stmt : prog.stmts) {
 			gen_stmt(stmt);
 		}
 
+		output << data.str() << "\n"
+			   << text.str();
 		return output.str();
 	}
 
    private:
-	NodeProg		  prog;
-	std::stringstream output;
-	size_t			  stackp = 0;
-
-	void command(std::string s) {
-		output << "    " + s + "\n";
+	NodeProg														prog;
+	std::stringstream												text;
+	std::stringstream												data;
+	std::stringstream												output;
+	size_t															stackp = 0;
+	std::unordered_map<std::string, std::pair<size_t, Lexer::type>> vars{};
+	size_t															stringcount = 0;
+	void															command(std::string s) {
+		text << "    " + s + "\n";
 	}
 	void push(std::string s) {
 		command("push " + s);

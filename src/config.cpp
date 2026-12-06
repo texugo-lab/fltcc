@@ -34,7 +34,7 @@ std::vector<std::tuple<std::string, lua::all>> getConfig(std::string homeFolder)
 	if (!lua::isnoneornil() && lua::isstring()) config.push_back({"message", lua::tostring()});
 	lua::pop();
 	lua::getfield("quiet");
-	if (!lua::isnoneornil() && lua::isboolean()) config.push_back({"quiet", lua::toboolean()});
+	if (!lua::isnoneornil() && lua::isstring()) config.push_back({"quiet", lua::tostring()});
 	lua::pop();
 
 	lua::close();

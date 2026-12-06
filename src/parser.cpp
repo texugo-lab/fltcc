@@ -35,12 +35,13 @@ struct NodeStmtExit {
 	NodeExpr* expr;
 };
 struct NodeStmtLet {
-	Token	  ident;
-	NodeExpr* expr{};
+	std::string ident;
+	Lexer::type type;
+	NodeExpr*	expr{};
 };
 
 struct NodeStmt {
-	std::variant<NodeStmtExit*> var;
+	std::variant<NodeStmtExit*, NodeStmtLet*> var;
 };
 
 struct NodeProg {
@@ -53,12 +54,16 @@ class Parser {
 		: tokens(std::move(toks)), m_allocator(1024 * 1024 * 4) {}
 
 	std::optional<NodeTerm*> parse_term() {
-		if (std::optional<Token> number = optionalConsume(TokenType::NUMBER)) {
-			auto term_num = m_allocator.emplace<NodeTermN>(number.value());
+		if (std::optional<Token> token = optionalConsume(TokenType::NUMBER)) {
+			auto term_num = m_allocator.emplace<NodeTermN>(token.value());
 			auto term = m_allocator.emplace<NodeTerm>(term_num);
 			return term;
-		} else if (std::optional<Token> ident = optionalConsume(TokenType::IDENT)) {
-			auto expr_ident = m_allocator.emplace<NodeTermN>(ident.value());
+		} else if (std::optional<Token> token = optionalConsume(TokenType::IDENT)) {
+			auto expr_ident = m_allocator.emplace<NodeTermN>(token.value());
+			auto term = m_allocator.emplace<NodeTerm>(expr_ident);
+			return term;
+		} else if (std::optional<Token> token = optionalConsume(TokenType::STRING)) {
+			auto expr_ident = m_allocator.emplace<NodeTermN>(token.value());
 			auto term = m_allocator.emplace<NodeTerm>(expr_ident);
 			return term;
 		}
@@ -66,6 +71,10 @@ class Parser {
 	}
 	std::optional<NodeExpr*> parse_expr(const int min_prec = 0) {
 		std::optional<NodeTerm*> term_lhs = parse_term();
+		if (std::get<NodeTermN*>(term_lhs.value()->var)->token.type == TokenType::STRING) {
+			NodeExpr* expr = m_allocator.emplace<NodeExpr>(term_lhs.value());
+			return expr;
+		}
 		if (!term_lhs.has_value()) return {};
 		NodeExpr* expr_lhs = m_allocator.emplace<NodeExpr>(term_lhs.value());
 
@@ -101,13 +110,47 @@ class Parser {
 			consume();
 			NodeStmtExit*			 stmtExit = m_allocator.emplace<NodeStmtExit>();
 			std::optional<NodeExpr*> expr = parse_expr();
-			if (expr.has_value()) stmtExit->expr = expr.value();
-			else {
+			if (!expr.has_value()) {
 				std::cerr << message("Invalid Expression\n", 31);
 				exit(1);
 			}
+			stmtExit->expr = expr.value();
 			NodeStmt* stmt = m_allocator.alloc<NodeStmt>();
 			stmt->var = stmtExit;
+			return stmt;
+		} else if (peek().type == TokenType::KEYWORD && peek().value == "let") {
+			consume();
+			NodeStmtLet* stmtLet = m_allocator.emplace<NodeStmtLet>();
+			expect(TokenType::IDENT, message("Expected identifier", 31));
+			std::string ident = consume().value;
+			stmtLet->ident = ident;
+			expect(TokenType::OPERATOR, message("Expected ': [3mtype[24m ='", 31));
+			if (peek().value != ":") {
+				std::cerr << message("Expected ': [3mtype[24m ='\n", 31);
+				exit(1);
+			}
+			consume();
+			if (peek(0).type == TokenType::TYPE) stmtLet->type = (Lexer::type)(std::find(types.begin(), types.end(), consume().value) - types.begin());
+			else if (peek(1).type == TokenType::NUMBER) stmtLet->type = Lexer::type::I32;
+			else if (peek(1).type == TokenType::STRING) stmtLet->type = Lexer::type::STR;
+			else {
+				std::cerr << message("Could not determine type of " + stmtLet->ident + ", defaulting to i32\n", 31);
+				stmtLet->type = Lexer::type::I32;
+			}
+
+			if (peek().value != "=") {
+				std::cerr << message("Expected ': [3mtype[24m ='\n", 31);
+				exit(1);
+			}
+			consume();
+			std::optional<NodeExpr*> expr = parse_expr();
+			if (!expr.has_value()) {
+				std::cerr << message("Invalid Expression\n", 31);
+				exit(1);
+			}
+			stmtLet->expr = expr.value();
+			NodeStmt* stmt = m_allocator.alloc<NodeStmt>();
+			stmt->var = stmtLet;
 			return stmt;
 		}
 		return {};
@@ -146,6 +189,12 @@ class Parser {
 			return consume();
 		}
 		return {};
+	}
+	void expect(TokenType type, std::string msg) {
+		if (peek().type != type) {
+			std::cout << msg << "\n";
+			exit(1);
+		}
 	}
 
 	std::size_t		   g_index = 0;

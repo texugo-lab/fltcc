@@ -15,6 +15,7 @@ typedef enum TokenType {
 	OPERATOR,
 	IDENT,
 	KEYWORD,
+	STRING,
 	TYPE,
 	MOD,
 	SEMI,
@@ -26,6 +27,30 @@ typedef struct Token {
 	std::string value;
 } Token;
 
+std::vector<std::string> keywords = {
+	"let",
+	"fn",
+	"const",
+	"exit",
+};
+std::vector<std::string> types = {
+	"char",
+	"int",
+	"i8",
+	"i16",
+	"i32",
+	"i64",
+	"u8",
+	"u16",
+	"u32",
+	"u64",
+	"str",
+};
+std::vector<std::string> typeModifiers = {
+	"unsigned",
+	"signed",
+	"long",
+};
 class Lexer {
    public:
 	explicit Lexer(std::string src)
@@ -81,6 +106,45 @@ class Lexer {
 					.value = buffer,
 				});
 				buffer.clear();
+			} else if (peek() == '"') {
+				consume();
+				while (peek() != '"') {
+					if (peek() == '\\') {
+						consume();
+						switch (peek()) {
+							case '\\':
+								buffer.push_back(0x5c);
+								break;
+							case 'n':
+								buffer.push_back(0xa);
+								break;
+							case 't':
+								buffer.push_back(0x9);
+								break;
+							case 'r':
+								buffer.push_back(0xd);
+								break;
+							case 'e':
+								buffer.push_back(0x1b);
+								break;
+							case 'v':
+								buffer.push_back(0xb);
+								break;
+							default:
+								buffer.push_back(peek());
+								break;
+						}
+						consume();
+					} else buffer.push_back(consume());
+				}
+				if (peek() == '"') {
+					consume();
+					tokens.push_back({
+						.type = TokenType::STRING,
+						.value = buffer,
+					});
+					buffer.clear();
+				}
 			}
 
 			else if (peek() == ';') {
@@ -103,6 +167,20 @@ class Lexer {
 		return tokens;
 	}
 
+	enum type {
+		CHAR,
+		INT,
+		I8,
+		I16,
+		I32,
+		I64,
+		U8,
+		U16,
+		U32,
+		U64,
+		STR,
+	};
+
    private:
 	char peek(std::size_t offset = 0) {
 		if (g_index + offset >= fileContents.length()) return 0;
@@ -113,30 +191,6 @@ class Lexer {
 	}
 	std::size_t g_index = 0;
 	std::string fileContents;
-
-	std::vector<std::string> keywords = {
-		"let",
-		"fn",
-		"const",
-		"exit",
-	};
-	std::vector<std::string> types = {
-		"char",
-		"int",
-		"i8",
-		"i16",
-		"i32",
-		"i64",
-		"u8",
-		"u16",
-		"u32",
-		"u64",
-	};
-	std::vector<std::string> typeModifiers = {
-		"unsigned",
-		"signed",
-		"long",
-	};
 
 	bool isalnum(char c) {
 		return (std::isalnum(c) || c == '_');
