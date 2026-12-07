@@ -9,10 +9,10 @@ targets = {
 			return os.execute("make")
 		end,
 		install = function()
-			return os.execute("make install")
+			return os.execute("make install PREFIX=~/.local")
 		end,
 		uninstall = function()
-			return os.execute("make uninstall")
+			return os.execute("make uninstall PREFIX=~/.local")
 		end,
 	},
 	quiet = {

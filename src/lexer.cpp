@@ -19,6 +19,7 @@ typedef enum TokenType {
 	TYPE,
 	MOD,
 	SEMI,
+	PAREN,
 
 	_EOF,
 } TokenType;
@@ -31,7 +32,8 @@ std::vector<std::string> keywords = {
 	"let",
 	"fn",
 	"const",
-	"exit",
+	"exit$",
+	"puts$",
 };
 std::vector<std::string> types = {
 	"char",
@@ -51,6 +53,7 @@ std::vector<std::string> typeModifiers = {
 	"signed",
 	"long",
 };
+
 class Lexer {
    public:
 	explicit Lexer(std::string src)
@@ -145,6 +148,13 @@ class Lexer {
 					});
 					buffer.clear();
 				}
+			} else if (peek() == '(' || peek() == ')') {
+				buffer.push_back(consume());
+				tokens.push_back({
+					.type = TokenType::PAREN,
+					.value = buffer,
+				});
+				buffer.clear();
 			}
 
 			else if (peek() == ';') {
@@ -193,7 +203,7 @@ class Lexer {
 	std::string fileContents;
 
 	bool isalnum(char c) {
-		return (std::isalnum(c) || c == '_');
+		return (std::isalnum(c) || c == '_' || c == '$');
 	}
 };
 

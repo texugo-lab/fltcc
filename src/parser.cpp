@@ -34,6 +34,9 @@ struct NodeExpr {
 struct NodeStmtExit {
 	NodeExpr* expr;
 };
+struct NodeStmtPuts {
+	NodeExpr* expr;
+};
 struct NodeStmtLet {
 	std::string ident;
 	Lexer::type type;
@@ -41,7 +44,7 @@ struct NodeStmtLet {
 };
 
 struct NodeStmt {
-	std::variant<NodeStmtExit*, NodeStmtLet*> var;
+	std::variant<NodeStmtExit*, NodeStmtLet*, NodeStmtPuts*> var;
 };
 
 struct NodeProg {
@@ -106,7 +109,12 @@ class Parser {
 	}
 
 	std::optional<NodeStmt*> parse_stmt() {
-		if (peek().type == TokenType::KEYWORD && peek().value == "exit") {
+		if (peek().type == TokenType::KEYWORD && peek().value == "exit$") {
+			consume();
+			if (peek().type != TokenType::PAREN || peek().value != "(") {
+				std::cerr << message("Expected '('\n", 31);
+				exit(1);
+			}
 			consume();
 			NodeStmtExit*			 stmtExit = m_allocator.emplace<NodeStmtExit>();
 			std::optional<NodeExpr*> expr = parse_expr();
@@ -114,6 +122,33 @@ class Parser {
 				std::cerr << message("Invalid Expression\n", 31);
 				exit(1);
 			}
+			if (peek().type != TokenType::PAREN || peek().value != ")") {
+				std::cerr << message("Expected ')'\n", 31);
+				exit(1);
+			}
+			consume();
+			stmtExit->expr = expr.value();
+			NodeStmt* stmt = m_allocator.alloc<NodeStmt>();
+			stmt->var = stmtExit;
+			return stmt;
+		} else if (peek().type == TokenType::KEYWORD && peek().value == "puts$") {
+			consume();
+			if (peek().type != TokenType::PAREN || peek().value != "(") {
+				std::cerr << message("Expected '('\n", 31);
+				exit(1);
+			}
+			consume();
+			NodeStmtPuts*			 stmtExit = m_allocator.emplace<NodeStmtPuts>();
+			std::optional<NodeExpr*> expr = parse_expr();
+			if (!expr.has_value()) {
+				std::cerr << message("Invalid Expression\n", 31);
+				exit(1);
+			}
+			if (peek().type != TokenType::PAREN || peek().value != ")") {
+				std::cerr << message("Expected ')'\n", 31);
+				exit(1);
+			}
+			consume();
 			stmtExit->expr = expr.value();
 			NodeStmt* stmt = m_allocator.alloc<NodeStmt>();
 			stmt->var = stmtExit;

@@ -78,7 +78,7 @@ int			main(int argc, char** argv) {
 	// ---------------------------------------------------------------------------------------------------------------------------------------------- //
 
 	if (argc == 1) {
-		std::cout << HELP << "\n";
+		std::cout << message("Use " + std::string(argv[0]) + " -h for help");
 		exit(1);
 	}
 
@@ -181,6 +181,7 @@ void run(std::vector<std::string> argv, bool script) {
 			quiet = true;
 		} else if (ARGS_RUN) {
 			execute = true;
+			if (script == false) run(parseLua(args), true);
 		} else inputFile = argument;
 	}
 	if (!workingMessage.empty() && !actualQuiet) std::cout << message("[0;34m󰫤 [0m" + workingMessage + "\n", 0);
@@ -219,7 +220,8 @@ void run(std::vector<std::string> argv, bool script) {
 std::vector<std::string> parseLua(std::vector<std::string> argv) {
 	std::vector<std::string> args;
 
-	for (std::string arg : argv) args.push_back(arg);
+	for (std::string arg : argv)
+		if (arg != "-b") args.push_back(arg);
 
 	lua::L = lua::newstate();
 	lua::setGlobal("FLTCC_VERSION", VERSION);

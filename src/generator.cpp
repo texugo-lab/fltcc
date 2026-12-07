@@ -17,7 +17,22 @@ class Generator {
 		struct TermVisitor {
 			Generator* gen;
 			void	   operator()(const NodeTermN* term_n) const {
-				if (term_n->token.type != TokenType::IDENT) {
+				if (term_n->token.type == TokenType::STRING) {
+					std::stringstream finalString;
+					for (char c : term_n->token.value) {
+						std::string str;
+						str.push_back(c);
+						if (c >= ' ') finalString << str;
+						else finalString << "\", " << (int)c << ", \"";
+					}
+					gen->data << "S" << gen->stringcount << ": db \"" << finalString.str() << "\"\n";
+					gen->data << "L" << gen->stringcount << ": equ $-S" << gen->stringcount << "\n";
+					gen->command("mov rax, L" + std::to_string(gen->stringcount));
+					gen->push("rax");
+					gen->command("mov rax, S" + std::to_string(gen->stringcount));
+					gen->push("rax");
+					gen->stringcount++;
+				} else if (term_n->token.type != TokenType::IDENT) {
 					gen->command("mov rax, " + term_n->token.value);
 					gen->push("rax");
 				} else {
@@ -65,7 +80,7 @@ class Generator {
 				gen->gen_expr(stmt->expr);
 				gen->command("mov rax, 60");
 				gen->pop("rdi");
-				gen->command("syscall");
+				gen->syscall();
 			}
 			void operator()(const NodeStmtLet* stmt) const {
 				if (gen->vars.count(stmt->ident)) {
@@ -77,12 +92,15 @@ class Generator {
 				if (stmt->type > 1 && stmt->type < 10) {
 					gen->gen_expr(stmt->expr);
 				} else if (stmt->type == Lexer::type::STR) {
-					gen->data << "S" << gen->stringcount << ": db \"" << std::get<NodeTermN*>(std::get<NodeTerm*>(stmt->expr->var)->var)->token.value << "\"\n";
-					gen->data << "L" << gen->stringcount << ": equ $-S" << gen->stringcount << "\n";
-					gen->command("mov rax, S" + std::to_string(gen->stringcount));
-					gen->push("rax");
-					gen->stringcount++;
 				}
+			}
+			void operator()(const NodeStmtPuts* stmt) const {
+				gen->gen_expr(stmt->expr);
+				gen->command("mov rax, 1");
+				gen->command("mov rdi, 1");
+				gen->pop("rsi");
+				gen->pop("rdx");
+				gen->syscall();
 			}
 		};
 
@@ -93,8 +111,17 @@ class Generator {
 		data << "section .data\n";
 
 		text << "section .text\n"
-			 << "global _start\n"
-			 << "_start:\n";
+			 << "print:\n";
+		command("mov rax, 1");
+		command("mov rdi, 1");
+		command("pop rsi");
+		command("pop rdx");
+		syscall();
+		command("ret");
+
+		text
+			<< "global _start\n"
+			<< "_start:\n";
 		command("call main");
 
 		command("");
@@ -102,7 +129,7 @@ class Generator {
 		command("; auto-leave, so no segfault");
 		command("mov rax, 60");
 		command("mov rdi, 0");
-		command("syscall");
+		syscall();
 
 		text << "main:\n";
 		for (const NodeStmt* stmt : prog.stmts) {
@@ -132,6 +159,9 @@ class Generator {
 	void pop(std::string s) {
 		command("pop " + s);
 		stackp--;
+	}
+	void syscall() {
+		command("syscall");
 	}
 };
 
