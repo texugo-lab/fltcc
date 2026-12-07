@@ -32,34 +32,35 @@ bool					 quiet = false;
 #define VERSION "0.0.0"
 #endif
 
-std::vector<std::string>
-	arguments = {
-		"-h",
-		"-v",
-		"-o",
-		"-i",
-		"-b",
-		"-s",
-		"-c",
-		"-m",
-		"-q",
-		"-p",
-		"-Q",
-		"-r",
+std::vector<std::string> arguments = {
+	"-h",
+	"-v",
+	"-o",
+	"-i",
+	"-b",
+	"build",
+	"-s",
+	"-c",
+	"-m",
+	"-q",
+	"-p",
+	"-Q",
+	"-r",
+	"run",
 };
 
 #define ARGS_HELP argument == arguments.at(0)
 #define ARGS_VERSION argument == arguments.at(1)
 #define ARGS_OUTPUT argument == arguments.at(2)
 #define ARGS_INPUT argument == arguments.at(3)
-#define ARGS_SCRIPT argument == arguments.at(4)
-#define ARGS_ASSEMBLE argument == arguments.at(5)
-#define ARGS_COMPILE argument == arguments.at(6)
-#define ARGS_MESSAGE argument == arguments.at(7)
-#define ARGS_QUIET argument == arguments.at(8)
-#define ARGS_PRESERVE argument == arguments.at(9)
-#define ARGS_TRUEQUIET argument == arguments.at(10)
-#define ARGS_RUN argument == arguments.at(11)
+#define ARGS_SCRIPT argument == arguments.at(4) || argument == arguments.at(5)
+#define ARGS_ASSEMBLE argument == arguments.at(6)
+#define ARGS_COMPILE argument == arguments.at(7)
+#define ARGS_MESSAGE argument == arguments.at(8)
+#define ARGS_QUIET argument == arguments.at(9)
+#define ARGS_PRESERVE argument == arguments.at(10)
+#define ARGS_TRUEQUIET argument == arguments.at(11)
+#define ARGS_RUN argument == arguments.at(12) || argument == arguments.at(13)
 
 #define DEFAULT_FILE "fltcc.lua"
 
@@ -91,11 +92,11 @@ int			main(int argc, char** argv) {
 }
 
 void run(std::vector<std::string> argv, bool script) {
-	bool					 actualQuiet = false;
-	bool					 preserve = false;
-	bool					 execute = false;
-	outputMode				 mode = outputMode::FULL;
-	std::string				 outputFile = "a.out";
+	bool					 actualQuiet{false};
+	bool					 preserve{false};
+	bool					 execute{false};
+	outputMode				 mode{outputMode::FULL};
+	std::string				 outputFile{"a.out"};
 	std::string				 inputFile;
 	std::string				 workingMessage;
 	std::vector<std::string> args;
@@ -131,8 +132,8 @@ void run(std::vector<std::string> argv, bool script) {
 	}
 	for (std::string arg : argv) args.push_back(arg);
 
-	for (size_t i = 0; i < args.size(); i++) {
-		std::string argument = args.at(i);
+	for (size_t i{0}; i < args.size(); i++) {
+		std::string argument{args.at(i)};
 
 		if (ARGS_HELP) {
 			std::cout << ""
@@ -152,8 +153,8 @@ void run(std::vector<std::string> argv, bool script) {
 						 "   [1;31m-q             [0m doesn't print system messages\n"
 						 "   [1;31m-Q             [0m doesn't print any messages that aren't errors\n"
 						 "   [1;31m-p             [0m doesn't destroy the .fltcc directory\n"
-						 "   [1;31m-b             [0m build the config in 'fltcc.lua'\n"
-						 "   [1;31m-r             [0m build the config in 'fltcc.lua' and runs the executable\n"
+						 "   [1;31m-b | build     [0m build the config in 'fltcc.lua'\n"
+						 "   [1;31m-r | run       [0m build the config in 'fltcc.lua' and runs the executable\n"
 						 "   [1;31m-s             [0m doesn't assemble\n"
 						 "   [1;31m-c             [0m doesn't compile\n\n"
 						 "   [1;31m-h             [0m print this help message\n"
@@ -187,8 +188,8 @@ void run(std::vector<std::string> argv, bool script) {
 	if (!workingMessage.empty() && !actualQuiet) std::cout << message("[0;34m󰫤 [0m" + workingMessage + "\n", 0);
 
 	exec("mkdir -p .fltcc");
-	std::string asmFileName = ".fltcc/" + inputFile + ".asm";
-	std::string objFileName = ".fltcc/" + inputFile + ".o";
+	std::string asmFileName{".fltcc/" + inputFile + ".asm"};
+	std::string objFileName{".fltcc/" + inputFile + ".o"};
 	if (mode == outputMode::NOASSEMBLE) asmFileName = outputFile;
 	if (mode == outputMode::NOLINK) objFileName = outputFile;
 
@@ -196,7 +197,7 @@ void run(std::vector<std::string> argv, bool script) {
 		std::cerr << message("File not found: '[0;31m" + inputFile + "[0m'\n", 31);
 		exit(1);
 	}
-	std::string				fileContents = getFileContents(std::ifstream(inputFile));
+	std::string				fileContents{getFileContents(std::ifstream(inputFile))};
 	Lexer					lexer(std::move(fileContents));
 	std::vector<Token>		tokens = lexer.tokenize();
 	Parser					parser(std::move(tokens));
@@ -220,8 +221,8 @@ void run(std::vector<std::string> argv, bool script) {
 std::vector<std::string> parseLua(std::vector<std::string> argv) {
 	std::vector<std::string> args;
 
-	for (std::string arg : argv)
-		if (arg != "-b") args.push_back(arg);
+	for (std::string argument : argv)
+		if (!(ARGS_SCRIPT)) args.push_back(argument);
 
 	lua::L = lua::newstate();
 	lua::setGlobal("FLTCC_VERSION", VERSION);
@@ -271,10 +272,17 @@ std::vector<std::string> parseLua(std::vector<std::string> argv) {
 
 	lua::pop();
 	lua::getfield("quiet");
-	if (!lua::isnoneornil() && lua::isboolean() && lua::toboolean()) {
-		args.push_back("-q");
-	} else if (!lua::isnoneornil() && !lua::isboolean()) {
-		std::cout << message("'quiet' is not a boolean\n", 31);
+	if (!lua::isnoneornil() && lua::isstring()) {
+		if (lua::tostring() == "partial") args.push_back("-q");
+		else if (lua::tostring() == "all") args.push_back("-Q");
+		else if (lua::tostring() == "none")
+			;
+		else {
+			std::cerr << message("'quiet' is not a valid string(can be [1;34m'all'[0m, [1;34m'partial'[0m, [0mor [1;34m'none'[0m)\n", 31);
+			exit(1);
+		}
+	} else if (!lua::isnoneornil() && !lua::isstring()) {
+		std::cout << message("'quiet' is not a string\n", 31);
 		lua::end(1);
 	}
 	lua::pop();

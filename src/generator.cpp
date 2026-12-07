@@ -43,6 +43,9 @@ class Generator {
 					auto		variable = gen->vars.at(term_n->token.value);
 					std::string offset = "QWORD [rsp + " + std::to_string((gen->stackp - variable.first - 1) * 8) + "]\n";
 					gen->push(offset);
+					if (gen->vars.find(term_n->token.value) != gen->vars.end()) {
+						// auto [rsp, type] = gen->vars.at(gen->vars.find(term_n->token.value) - gen->vars.begin());
+					}
 				}
 			}
 		};
@@ -84,7 +87,7 @@ class Generator {
 			}
 			void operator()(const NodeStmtLet* stmt) const {
 				if (gen->vars.count(stmt->ident)) {
-					std::cout << "Identifier already used: " + stmt->ident + "\n";
+					std::cout << "Identifier already used: " << stmt->ident << "\n";
 					exit(1);
 				}
 
